@@ -217,11 +217,19 @@ function renderCharts() {
   salesChart = new Chart(document.querySelector("#salesChart"), { type:"bar", data:{labels,datasets:[{data:salesValues, backgroundColor:labels.map((_,i)=>salesValues[i]===null?"#f8e5ef":(i===Math.max(0, salesValues.findLastIndex(v=>v!==null))?"#db2777":"#f472b6")), borderRadius:7, borderSkipped:false, maxBarThickness:22}]}, options:{...common, plugins:{...common.plugins,tooltip:{...common.plugins.tooltip,callbacks:{...common.plugins.tooltip.callbacks,label:c=>`ยอดขาย: ${fmt.format(c.raw)} บาท`,afterBody:items=>{const r=map.get(Number(items[0]?.label));return r ? `จำนวนบิล: ${fmt.format(r.bills)} บิล` : "";}}}}, scales:{...common.scales,y:{...common.scales.y,ticks:{...common.scales.y.ticks,callback:v=>`${Math.round(v/1000)}K`}}}}});
   billsChart = new Chart(document.querySelector("#billsChart"), {type:"line",data:{labels,datasets:[{data:billsValues,borderColor:"#a855f7",backgroundColor:"rgba(192,132,252,.16)",pointBackgroundColor:"#a855f7",pointBorderColor:"#fff",pointBorderWidth:2,pointRadius:4,pointHoverRadius:7,borderWidth:3,tension:.35,spanGaps:false,fill:true}]},options:{...common,plugins:{...common.plugins,tooltip:{...common.plugins.tooltip,callbacks:{...common.plugins.tooltip.callbacks,label:c=>`จำนวนบิล: ${fmt.format(c.raw)} บิล`,afterBody:items=>{const r=map.get(Number(items[0]?.label));return r ? `ยอดขาย: ${fmt.format(r.sales)} บาท` : "";}}}}}});
 }
+let loadSeq = 0;
 async function loadMonth() {
-  document.querySelector("#monthLabel").textContent = monthLabel(selectedMonth);
-  document.querySelector("#tableMonth").textContent = `ประจำเดือน${monthLabel(selectedMonth)}`;
+  // Each load gets a number; a reply that arrives after the user already moved
+  // to another month is ignored, so the screen never mixes two months.
+  const seq = ++loadSeq;
+  const month = selectedMonth;
+  document.querySelector("#monthLabel").textContent = monthLabel(month);
+  document.querySelector("#tableMonth").textContent = `ประจำเดือน${monthLabel(month)}`;
+  document.querySelector("#updatedAt").textContent = "กำลังโหลดข้อมูล...";
+  for (const id of ["#totalSales","#totalBills","#avgDay","#avgBill"]) document.querySelector(id).textContent = "…";
   try {
-    const data = await api(`/api/month?month=${selectedMonth}`);
+    const data = await api(`/api/month?month=${month}`);
+    if (seq !== loadSeq) return;
     records = data.records || [];
     const t = totals();
     document.querySelector("#totalSales").textContent = fmt.format(t.sales);
@@ -231,6 +239,7 @@ async function loadMonth() {
     document.querySelector("#updatedAt").textContent = `อัปเดตล่าสุด ${data.updatedAt ? new Date(data.updatedAt).toLocaleString("th-TH") : "—"}`;
     renderTable(); renderCharts();
   } catch(err) {
+    if (seq !== loadSeq) return;
     showToast(`โหลดข้อมูลไม่สำเร็จ: ${err.message}`, true);
     document.querySelector("#updatedAt").textContent = "ยังเชื่อมต่อฐานข้อมูลไม่ได้";
   }
