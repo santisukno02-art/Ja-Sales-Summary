@@ -38,16 +38,28 @@ function verifyToken(req) {
 }
 
 // Calls the Apps Script web app. Returns [httpStatus, body].
+// Apps Script normally answers in ~2s but now and then hangs, so reads get a
+// short time limit and one retry; saves get one long attempt (a retry could write twice).
 async function sheet(action, params = {}) {
   const url = process.env.APPS_SCRIPT_URL, secret = process.env.API_SECRET;
   if (!url || !secret) return [500, {error:"ยังตั้งค่า APPS_SCRIPT_URL หรือ API_SECRET ใน Vercel ไม่ครบ"}];
-  const r = await fetch(url, {
-    method: "POST",
-    headers: {"Content-Type":"text/plain;charset=utf-8"},
-    body: JSON.stringify({...params, action, secret}),
-    redirect: "follow",
-    signal: AbortSignal.timeout(25000)
-  });
+  const isRead = action !== "save";
+  const attempts = isRead ? 2 : 1;
+  let r;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      r = await fetch(url, {
+        method: "POST",
+        headers: {"Content-Type":"text/plain;charset=utf-8"},
+        body: JSON.stringify({...params, action, secret}),
+        redirect: "follow",
+        signal: AbortSignal.timeout(isRead ? 10000 : 25000)
+      });
+      if (r.ok || i === attempts) break;
+    } catch (err) {
+      if (i === attempts) throw err;
+    }
+  }
   const text = await r.text();
   let data;
   try { data = JSON.parse(text); }
