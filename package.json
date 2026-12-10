@@ -7,13 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "setup:sheets": "node scripts/setup-sheets.mjs",
     "dev:vercel": "vercel dev"
   },
   "dependencies": {
-    "chart.js": "^4.4.7",
-    "dotenv": "^16.4.7",
-    "googleapis": "^144.0.0"
+    "chart.js": "^4.4.7"
   },
   "devDependencies": {
     "vercel": "^39.1.2",

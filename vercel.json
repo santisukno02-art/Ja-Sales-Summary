@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/[action].js": {
-      "maxDuration": 10
+      "maxDuration": 30
     }
   }
 }

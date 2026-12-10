@@ -1,92 +1,75 @@
 # Ja Sales Summary
 
-เว็บรายงานยอดขายรายวัน ธีมสีชมพู รองรับมือถือและคอมพิวเตอร์ ใช้ Vite + Vercel Functions + Google Sheets
+เว็บรายงานยอดขายรายวัน ธีมสีชมพู รองรับมือถือและคอมพิวเตอร์
+หน้าเว็บอยู่บน **Vercel** และเก็บข้อมูลใน **Google Sheets** ผ่าน **Google Apps Script**
+
+```
+หน้าเว็บ (Vercel) → API บน Vercel (ตรวจรหัส Admin) → Apps Script Web app → Google Sheet
+```
+
+ไม่ต้องสร้าง Google Cloud Project หรือ Service Account
 
 ## โครงสร้าง
 
 - `src/` หน้า Dashboard และกราฟ Chart.js
-- `api/[action].js` API ฝั่งเซิร์ฟเวอร์สำหรับอ่าน/เขียน Google Sheets และตรวจสิทธิ์ Admin
-- `scripts/setup-sheets.mjs` สร้างแท็บและหัวตาราง พร้อมใส่ข้อมูลตั้งต้น 1–9 ธ.ค. 2569 เมื่อชีตยังว่าง
+- `api/[action].js` API ฝั่งเซิร์ฟเวอร์: ตรวจรหัส Admin แล้วส่งคำขอไปยัง Apps Script
+- `apps-script/Code.gs` โค้ดสำหรับวางใน Apps Script ของ Google Sheet (ไฟล์นี้ใช้อ้างอิง ไม่ได้รันบน Vercel)
 - `vercel.json` ตั้งค่าฟังก์ชัน Vercel
 
-## 1. เตรียม Google Sheets และ Service Account
+## 1. ตั้งค่า Google Sheet + Apps Script
 
-1. สร้าง Google Spreadsheet ใหม่
-2. ไปที่ Google Cloud Console และสร้าง Project
-3. เปิดใช้งาน **Google Sheets API**
-4. สร้าง Service Account และสร้าง Key แบบ JSON
-5. คัดลอกอีเมล Service Account แล้วแชร์ Google Sheet ให้เป็นสิทธิ์ **Editor**
-6. คัดลอก Spreadsheet ID จาก URL: `https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit`
+1. สร้าง Google Sheet ใหม่ → **ส่วนขยาย → Apps Script**
+2. วางเนื้อหา `apps-script/Code.gs` แทนโค้ดเดิม แล้วกดบันทึก
+3. เลือกฟังก์ชัน `setupSalesSheets` → **เรียกใช้** → ยอมรับสิทธิ์ (ระบบจะสร้างแท็บ `Sales_Data` และ `Edit_History`)
+4. **การตั้งค่าโครงการ (⚙️) → พร็อพเพอร์ตี้ของสคริปต์** เพิ่ม `API_SECRET` = ข้อความสุ่มยาวๆ แล้วกดบันทึก
+5. **การทำให้ใช้งานได้ → การทำให้ใช้งานได้รายการใหม่ → เว็บแอป**
+   - ดำเนินการในฐานะ: **ฉัน**
+   - ผู้ที่มีสิทธิ์เข้าถึง: **ทุกคน** (ข้อมูลยังปลอดภัยเพราะต้องมี API_SECRET)
+6. คัดลอก URL ที่ลงท้ายด้วย `/exec`
 
-เก็บไฟล์ JSON ของ Service Account ไว้เป็นความลับ ห้ามอัปโหลดขึ้น GitHub
+## 2. ตั้งค่า Vercel
 
-## 2. ตั้งค่า Environment Variables
+Project Settings → Environment Variables เพิ่ม 4 ค่า:
 
-สร้างไฟล์ `.env` ในเครื่องโดยอ้างอิง `.env.example` และใส่ค่า:
+| Key | Value |
+|---|---|
+| `APPS_SCRIPT_URL` | URL `/exec` จากขั้นที่ 1 |
+| `API_SECRET` | ค่าเดียวกับใน Apps Script ทุกตัวอักษร |
+| `ADMIN_PASSWORD` | รหัสที่ใช้กดปุ่ม "อัปเดตข้อมูล" บนเว็บ |
+| `SESSION_SECRET` | ข้อความสุ่มยาว 32 ตัวขึ้นไป |
 
-- `GOOGLE_SHEET_ID`
-- `GOOGLE_SERVICE_ACCOUNT_EMAIL`
-- `GOOGLE_PRIVATE_KEY` (นำค่า `private_key` จาก JSON มาใส่ โดยคงรูปแบบ `\n`)
-- `ADMIN_PASSWORD`
-- `SESSION_SECRET` (สุ่มข้อความยาวอย่างน้อย 32 ตัวอักษร)
+แล้ว Deploy (ถ้าแก้ค่าภายหลัง ต้อง **Redeploy** ถึงจะมีผล)
 
-ห้าม commit `.env` หรือ Service Account JSON ขึ้น GitHub
+## การเปลี่ยนรหัส
 
-## 3. ติดตั้งและเตรียมชีต
+- **รหัส Admin (ที่ใช้บนเว็บ):** แก้ `ADMIN_PASSWORD` ใน Vercel → Redeploy
+- **API_SECRET:** แก้ทั้งใน Apps Script (พร็อพเพอร์ตี้ของสคริปต์) และใน Vercel ให้ตรงกัน → Redeploy Vercel (Apps Script ไม่ต้อง Deploy ใหม่)
+- **SESSION_SECRET:** แก้ใน Vercel → Redeploy (ทุกคนที่ล็อกอินอยู่จะหลุดออก)
+
+## แก้โค้ด Apps Script ภายหลัง
+
+แก้โค้ดแล้วต้อง **การทำให้ใช้งานได้ → จัดการการทำให้ใช้งานได้ → ✏️ แก้ไข → เวอร์ชัน: เวอร์ชันใหม่ → ทำให้ใช้งานได้** URL จะยังเหมือนเดิม
+(ถ้ากด "การทำให้ใช้งานได้รายการใหม่" จะได้ URL ใหม่ ต้องไปแก้ `APPS_SCRIPT_URL` ใน Vercel ด้วย)
+
+## ทดสอบในเครื่อง
 
 ```bash
 npm install
-npm run setup:sheets
 npm run dev:vercel
 ```
+สร้างไฟล์ `.env` จาก `.env.example` ก่อน (ห้าม commit ไฟล์ `.env`)
 
-เปิด URL ที่ Vercel CLI แจ้ง (โดยปกติ `http://localhost:3000`) เพื่อทดสอบทั้งหน้าเว็บและ API ในเครื่อง
+## รูปแบบ Google Sheets
 
-สคริปต์ setup จะสร้างแท็บ `Sales_Data` และ `Edit_History` พร้อมหัวตาราง ถ้า `Sales_Data` ยังว่างจะใส่ข้อมูลตัวอย่าง 1–9 ธันวาคม 2569 ให้โดยอัตโนมัติ
+- `Sales_Data`: `date | month | sales | bills | updated_at`
+- `Edit_History`: `history_id | timestamp | date | action | old_sales | new_sales | old_bills | new_bills | editor`
 
-หากต้องการดูเฉพาะหน้าตาเว็บโดยไม่เรียก API สามารถใช้ `npm run dev` ได้ แต่การทดสอบเชื่อม Google Sheets ให้ใช้ `npm run dev:vercel`
+แก้ข้อมูลในชีตด้วยมือได้ วันที่ใช้รูปแบบ `YYYY-MM-DD`
 
-## 4. อัปโหลด GitHub
+## ความปลอดภัย
 
-1. สร้าง Repository ใหม่บน GitHub
-2. อัปโหลดไฟล์โปรเจกต์ทั้งหมด ยกเว้น `.env` และไฟล์ credential
-3. ตรวจสอบว่า `.gitignore` ทำงาน และไม่มี private key อยู่ใน commit
-
-## 5. Deploy บน Vercel
-
-1. เข้า Vercel แล้วเลือก **Add New → Project**
-2. Import Repository จาก GitHub
-3. Framework เลือก Vite (หรือให้ Vercel ตรวจจับอัตโนมัติ)
-4. เพิ่ม Environment Variables ทั้ง 5 รายการใน Project Settings → Environment Variables
-5. กด Deploy
-
-เมื่อแก้ Environment Variables ต้อง Redeploy เพื่อให้มีผล
-
-## 6. รูปแบบ Google Sheets
-
-### Sales_Data
-`date | month | sales | bills | updated_at`
-
-### Edit_History
-`history_id | timestamp | date | action | old_sales | new_sales | old_bills | new_bills | editor`
-
-รูปแบบวันที่ใช้ `YYYY-MM-DD` และเดือน `YYYY-MM`
-
-## สิ่งที่ควรรู้ด้านความปลอดภัย
-
-- ผู้เข้าชมทั่วไปอ่าน Dashboard ได้โดยไม่ต้องล็อกอิน
-- การเพิ่ม/แก้ไขข้อมูลและการดูประวัติ ต้องใช้ Admin token ที่เซิร์ฟเวอร์ตรวจสอบ
-- รหัสผ่านและ Google credentials อยู่ใน Vercel Environment Variables ไม่อยู่ในหน้าเว็บ
-- Token มีอายุ 30 นาที หลังหมดอายุต้องเข้าสู่ระบบใหม่
-- `noindex,nofollow` เป็นเพียงคำขอไม่ให้ Search Engine จัดทำดัชนี ไม่ใช่ระบบป้องกันการเข้าถึง
-- ใส่รหัส Admin ผิด 5 ครั้งจาก IP เดียวกัน จะถูกล็อก 15 นาที (เก็บในหน่วยความจำของ Vercel จึงรีเซ็ตเมื่อ Vercel เปิด instance ใหม่ ช่วยชะลอการเดารหัสได้ แต่ไม่ใช่การป้องกันถาวร ควรตั้งรหัสที่ยาวและเดายาก)
-- Google Sheets ไม่ใช่ฐานข้อมูลธุรกรรมเต็มรูปแบบ ไม่ควรให้หลายคนบันทึกพร้อมกัน
-- แก้ข้อมูลในชีตด้วยมือได้: ระบบอ่านค่าดิบของเซลล์ ตัวเลขที่จัดรูปแบบ (เช่น 59,063) และวันที่ที่ Google Sheets แปลงเป็นวันที่อัตโนมัติจะยังอ่านได้ถูกต้อง
-- ควรสำรองข้อมูล Google Sheet เป็นประจำ
-
-## หมายเหตุ
-
-- เดือนที่ไม่มีข้อมูลจะแสดงเครื่องหมาย `—` ไม่ใช่ 0
-- ยอดเฉลี่ยต่อวันคำนวณเฉพาะวันที่มีข้อมูล
-- ยอดขายเป็นกราฟแท่งแนวตั้ง ส่วนจำนวนบิลเป็นกราฟเส้น
-- บนมือถือกราฟเรียงแนวตั้งและตารางเลื่อนแนวนอนได้
+- ผู้เข้าชมทั่วไปดู Dashboard ได้โดยไม่ต้องล็อกอิน; เพิ่ม/แก้ข้อมูลและดูประวัติต้องล็อกอิน Admin (อายุ 30 นาที)
+- ใส่รหัส Admin ผิด 5 ครั้งจาก IP เดียวกันจะถูกล็อก 15 นาที (นับในหน่วยความจำของ Vercel จึงรีเซ็ตได้ ควรตั้งรหัสยาวและเดายาก)
+- Apps Script รับคำขอเฉพาะที่มี `API_SECRET` ถูกต้อง และบันทึกทีละรายการ (LockService) กันข้อมูลซ้ำ
+- ห้ามอัปโหลด `.env` หรือรหัสใดๆ ขึ้น GitHub
+- สำรอง Google Sheet เป็นระยะ
