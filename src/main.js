@@ -218,17 +218,25 @@ function renderCharts() {
   billsChart = new Chart(document.querySelector("#billsChart"), {type:"line",data:{labels,datasets:[{data:billsValues,borderColor:"#a855f7",backgroundColor:"rgba(192,132,252,.16)",pointBackgroundColor:"#a855f7",pointBorderColor:"#fff",pointBorderWidth:2,pointRadius:4,pointHoverRadius:7,borderWidth:3,tension:.35,spanGaps:false,fill:true}]},options:{...common,plugins:{...common.plugins,tooltip:{...common.plugins.tooltip,callbacks:{...common.plugins.tooltip.callbacks,label:c=>`จำนวนบิล: ${fmt.format(c.raw)} บิล`,afterBody:items=>{const r=map.get(Number(items[0]?.label));return r ? `ยอดขาย: ${fmt.format(r.sales)} บาท` : "";}}}}}});
 }
 let loadSeq = 0;
+let loadAbort = null;
 async function loadMonth() {
   // Each load gets a number; a reply that arrives after the user already moved
   // to another month is ignored, so the screen never mixes two months.
+  // The previous month's request is cancelled, and clicking through several
+  // months quickly only fetches the month the user stops on.
   const seq = ++loadSeq;
   const month = selectedMonth;
+  if (loadAbort) loadAbort.abort();
+  loadAbort = new AbortController();
+  const signal = loadAbort.signal;
   document.querySelector("#monthLabel").textContent = monthLabel(month);
   document.querySelector("#tableMonth").textContent = `ประจำเดือน${monthLabel(month)}`;
   document.querySelector("#updatedAt").textContent = "กำลังโหลดข้อมูล...";
   for (const id of ["#totalSales","#totalBills","#avgDay","#avgBill"]) document.querySelector(id).textContent = "…";
+  await new Promise(r => setTimeout(r, 300));
+  if (seq !== loadSeq) return;
   try {
-    const data = await api(`/api/month?month=${month}`);
+    const data = await api(`/api/month?month=${month}`, { signal });
     if (seq !== loadSeq) return;
     records = data.records || [];
     const t = totals();
