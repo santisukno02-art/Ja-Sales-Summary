@@ -171,7 +171,7 @@ function showSalesForm() {
       const btn = document.querySelector("#confirmSave"); btn.disabled = true; btn.textContent = "กำลังบันทึก...";
       try {
         await api("/api/sales", { method:"POST", headers: { "Authorization": `Bearer ${adminToken}` }, body: JSON.stringify(payload) });
-        closeModal(); showToast("บันทึกข้อมูลเรียบร้อย"); await loadMonth();
+        closeModal(); showToast("บันทึกข้อมูลเรียบร้อย"); await loadMonth(true);
       } catch(err) { showToast(err.message, true); if (err.status === 401) { adminToken = ""; document.querySelector("#historyBtn").classList.add("hidden"); } btn.disabled = false; btn.textContent = "ยืนยันบันทึก"; }
     };
   };
@@ -219,7 +219,7 @@ function renderCharts() {
 }
 let loadSeq = 0;
 let loadAbort = null;
-async function loadMonth() {
+async function loadMonth(fresh = false) {
   // Each load gets a number; a reply that arrives after the user already moved
   // to another month is ignored, so the screen never mixes two months.
   // The previous month's request is cancelled, and clicking through several
@@ -236,7 +236,7 @@ async function loadMonth() {
   await new Promise(r => setTimeout(r, 300));
   if (seq !== loadSeq) return;
   try {
-    const data = await api(`/api/month?month=${month}`, { signal });
+    const data = await api(`/api/month?month=${month}${fresh ? `&_=${Date.now()}` : ""}`, { signal });
     if (seq !== loadSeq) return;
     records = data.records || [];
     const t = totals();
