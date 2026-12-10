@@ -44,7 +44,7 @@ async function sheet(action, params = {}) {
   const url = process.env.APPS_SCRIPT_URL, secret = process.env.API_SECRET;
   if (!url || !secret) return [500, {error:"ยังตั้งค่า APPS_SCRIPT_URL หรือ API_SECRET ใน Vercel ไม่ครบ"}];
   const isRead = action !== "save";
-  const attempts = isRead ? 2 : 1;
+  const attempts = isRead ? 3 : 1;
   let r;
   for (let i = 1; i <= attempts; i++) {
     try {
@@ -53,7 +53,7 @@ async function sheet(action, params = {}) {
         headers: {"Content-Type":"text/plain;charset=utf-8"},
         body: JSON.stringify({...params, action, secret}),
         redirect: "follow",
-        signal: AbortSignal.timeout(isRead ? 10000 : 25000)
+        signal: AbortSignal.timeout(isRead ? 7000 : 25000)
       });
       if (r.ok || i === attempts) break;
     } catch (err) {
@@ -111,6 +111,14 @@ async function route(req,res) {
       const month = String(req.query.month || "");
       if (!validMonth(month)) return json(res,400,{error:"รูปแบบเดือนต้องเป็น YYYY-MM"});
       const [status, body] = await sheet("month", {month});
+      if (status === 200) {
+        // Let Vercel's CDN serve this month for 20s, and keep serving the last good copy
+        // (while refreshing in the background) for up to 10 minutes, so a slow Apps Script
+        // reply rarely reaches a visitor. After a save the page adds ?_=time to skip the cache.
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Cache-Control", "public, s-maxage=20, stale-while-revalidate=600");
+        return res.status(200).json(body);
+      }
       return json(res,status,body);
     }
 
