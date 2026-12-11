@@ -48,7 +48,7 @@ function renderShell() {
       <header class="hero">
         <div class="hero-top">
           <div class="brand-mark">✿</div>
-          <div><div class="brand">Ja Sales Summary</div><div class="subtitle">DAILY SALES REPORT</div></div>
+          <div><div class="brand">Sales Summary</div><div class="subtitle">DAILY SALES REPORT</div></div>
           <div class="hero-spark">✦</div>
         </div>
         <div class="hero-bottom">
